@@ -54,7 +54,10 @@
       </select>
     </section>
 
-    <p id="statusMessage" class="status-msg"></p>
+   <div class="status-row" aria-live="polite">
+      <span id="loadingSpinner" class="spinner hidden" aria-hidden="true"></span>
+      <p id="statusMessage" class="status-msg">Mengambil data dari Google Sheet...</p>
+    </div>
 
     <!-- Area Data yang Ditampilkan -->
     <main id="groupedContainer" class="grouped-container"></main>

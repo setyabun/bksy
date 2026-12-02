@@ -148,9 +148,19 @@ function formatShortExp(rawVal) {
 }
 
 document.getElementById('refreshBtn').addEventListener('click', () => loadData());
+const loadingSpinner = document.getElementById('loadingSpinner');
+const refreshBtn = document.getElementById('refreshBtn');
+
+function setBusy(busy, messageText) {
+  if (typeof messageText === 'string') {
+    statusMessage.textContent = messageText;
+  }
+  loadingSpinner.classList.toggle('hidden', !busy);
+  if (refreshBtn) refreshBtn.disabled = busy;
+}
 
 async function loadData() {
-  statusMessage.textContent = 'Mengambil data dari Google Sheet...';
+  setBusy(true, 'Mengambil data dari Google Sheet...');
   const auth = getAuth() || { username: 'bksy', password: 'bela-rasa' };
 
   try {
@@ -158,7 +168,7 @@ async function loadData() {
     const res = await fetch(url);
     const data = await res.json();
     if (!data.ok) {
-      statusMessage.textContent = 'Gagal memuat data: ' + (data.error || 'Periksa akses Web App.');
+      setBusy(false, 'Gagal memuat data: ' + (data.error || 'Periksa akses Web App.'));
       return;
     }
     allRows = data.rows || [];
@@ -166,9 +176,16 @@ async function loadData() {
     populateFilters();
     syncAccessUI();
     renderView();
+    setBusy(false, filteredCountText());
   } catch (err) {
-    statusMessage.textContent = 'Gagal memuat data: ' + err.message;
+    setBusy(false, 'Gagal memuat data: ' + err.message);
   }
+}
+
+function filteredCountText() {
+  return getFilteredRows().length === 0
+    ? 'Tidak ada data yang sesuai dengan filter saat ini.'
+    : '';
 }
 
 function rebuildLingkunganMap() {

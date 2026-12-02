@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data BKSY - Katedral Jakarta</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+</head>
+<body>
+  <div id="appView" class="app-container">
+    <header class="topbar">
+      <div>
+        <h1>Data BKSY Katedral Jakarta</h1>
+        <p class="subtitle" id="summaryInfo">Memuat data...</p>
+      </div>
+      <div class="topbar-actions">
+        <button id="refreshBtn" class="btn btn-secondary">Refresh</button>
+        <button id="exportImgBtn" class="btn btn-accent hidden">Export Gambar</button>
+        <button id="loginBtn" class="btn btn-primary">Masuk</button>
+        <button id="logoutBtn" class="btn btn-outline hidden">Keluar</button>
+      </div>
+    </header>
+
+    <!-- Tab Utama (hanya muncul setelah Masuk) -->
+    <nav id="tabsNav" class="tabs hidden" role="tablist">
+      <button class="tab-btn active" data-tab="urgent">
+        Jatuh Tempo (kurang dari 20 hr / s.d. -30 hr)
+      </button>
+      <button class="tab-btn" data-tab="active">
+        Aktif &amp; Ayo Renewal
+      </button>
+      <button class="tab-btn" data-tab="archive">
+        Non Aktif / 80 / Meninggal
+      </button>
+    </nav>
+
+    <!-- Sub-filter khusus tab arsip -->
+    <div id="archiveSubtabs" class="subtabs hidden">
+      <button class="subtab-btn active" data-archive="all">Semua Arsip</button>
+      <button class="subtab-btn" data-archive="Non Aktif">Non Aktif</button>
+      <button class="subtab-btn" data-archive="80">Usia 80</button>
+      <button class="subtab-btn" data-archive="Meninggal">Meninggal</button>
+    </div>
+
+    <!-- Filter Pencarian, Wilayah, Lingkungan -->
+    <section class="filters">
+      <input type="search" id="searchInput" placeholder="Cari nama atau lingkungan..." />
+      <select id="wilayahFilter">
+        <option value="">Semua Wilayah</option>
+      </select>
+      <select id="lingkunganFilter">
+        <option value="">Semua Lingkungan</option>
+      </select>
+    </section>
+
+    <p id="statusMessage" class="status-msg"></p>
+
+    <!-- Area Data yang Ditampilkan -->
+    <main id="groupedContainer" class="grouped-container"></main>
+  </div>
+
+  <!-- Modal Login -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>Masuk Pengurus</h2>
+        <button type="button" id="closeAuthBtn" class="icon-btn">&times;</button>
+      </div>
+      <p class="hint-text auth-note">
+        Masuk untuk melihat semua tab (Aktif &amp; Ayo Renewal, Non Aktif / 80 / Meninggal), kode lingkungan, export gambar, dan edit data.
+      </p>
+      <form id="authForm">
+        <div class="form-group">
+          <label for="authUsername">Username</label>
+          <input type="text" id="authUsername" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="authPassword">Password</label>
+          <input type="password" id="authPassword" autocomplete="current-password" required />
+        </div>
+        <p id="authError" class="error-text"></p>
+        <div class="modal-footer-right">
+          <button type="button" id="cancelAuthBtn" class="btn btn-outline">Batal</button>
+          <button type="submit" class="btn btn-primary">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Edit / Override Meninggal -->
+  <div id="editModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Edit Data Anggota</h2>
+        <button type="button" id="closeModalBtn" class="icon-btn">&times;</button>
+      </div>
+      <form id="editForm">
+        <input type="hidden" id="editRowIndex" />
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editWilayah">Wilayah</label>
+            <input type="text" id="editWilayah" required />
+          </div>
+          <div class="form-group">
+            <label for="editLingkungan">Lingkungan</label>
+            <input type="text" id="editLingkungan" list="lingkunganList" required />
+            <datalist id="lingkunganList"></datalist>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editKode">Kode Lingkungan</label>
+            <input type="text" id="editKode" required />
+          </div>
+          <div class="form-group">
+            <label for="editNama">Nama</label>
+            <input type="text" id="editNama" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editTglLahir">Tanggal Lahir</label>
+            <input type="date" id="editTglLahir" />
+          </div>
+          <div class="form-group">
+            <label for="editExp">Tanggal Exp</label>
+            <input type="date" id="editExp" />
+          </div>
+        </div>
+
+        <div class="override-box">
+          <label class="checkbox-label">
+            <input type="checkbox" id="overrideMeninggal" />
+            <span>Override Status menjadi <strong>Meninggal</strong></span>
+          </label>
+          <p class="hint-text">
+            Status saat ini di sheet: <strong id="currentSheetStatus">-</strong>.
+            Centang jika ingin meng-override menjadi <em>Meninggal</em> dan wajib isi keterangan.
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label for="editKeterangan">Keterangan (wajib jika override Meninggal, misal: Wafat 01 Dec 2026)</label>
+          <input type="text" id="editKeterangan" placeholder="Contoh: Meninggal tgl 01 Dec 2026" />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="deleteRowBtn" class="btn btn-danger">Hapus Baris</button>
+          <div class="modal-footer-right">
+            <button type="button" id="cancelEditBtn" class="btn btn-outline">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Template Tersembunyi Khusus Export Gambar -->
+  <div id="exportSheetContainer" class="export-sheet-wrapper" aria-hidden="true"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
